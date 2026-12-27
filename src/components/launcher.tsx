@@ -17,7 +17,7 @@ export function Launcher({ apps }: { apps: AppView[] }) {
             <AppIcon app={app} size={60} />
             <span>
               <strong>{app.name}</strong>
-              <small>{app.connected ? app.about : "Agent chưa có khóa"}</small>
+              <small>{app.needsKey ? "Agent chưa có khóa" : app.about}</small>
             </span>
           </a>
         </li>

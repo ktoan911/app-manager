@@ -20,8 +20,9 @@ App này không có cơ sở dữ liệu. Dữ liệu và mọi phép tính nằ
 | `DEEPINFRA_API_KEY` | khóa DeepInfra |
 | `SO_TIEN_KEY` | cùng giá trị với `HUB_API_KEY` đặt ở Sổ Tiền |
 | `KOTOBA_KEY` | tạo trong Kotoba: Cài đặt → Kết nối app quản lý → Tạo khóa |
+| `AWS_QUIZ_KEY` | cùng giá trị với `HUB_API_KEY` đặt ở AWS Quiz |
 
-Tùy chọn: `DEEPINFRA_MODEL`, `HUB_TZ` (mặc định `Asia/Tokyo`), `SO_TIEN_URL`, `KOTOBA_URL`. Đổi biến xong phải Redeploy.
+Tùy chọn: `DEEPINFRA_MODEL`, `HUB_TZ` (mặc định `Asia/Tokyo`), `SO_TIEN_URL`, `KOTOBA_URL`, `AWS_QUIZ_URL`. Đổi biến xong phải Redeploy.
 
 3. Mở địa chỉ trên iPhone bằng Safari → Chia sẻ → Thêm vào MH chính.
 
@@ -32,6 +33,8 @@ Thiếu khóa của app nào thì icon app đó vẫn mở được, chỉ là a
 1. App đó mở `POST /api/agent` theo giao thức dưới đây.
 2. Thêm một mục vào `src/lib/apps.ts` và icon vào `public/apps/`.
 3. Đặt `<envPrefix>_KEY` trên Vercel.
+
+App không có máy chủ (như Tabichō, dữ liệu nằm trên từng máy) thì bỏ `envPrefix`: app vẫn có ô ở màn chính và agent mở được, nhưng không đọc hay ghi dữ liệu trong đó.
 
 ## Giao thức `agent/v1`
 

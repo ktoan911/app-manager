@@ -30,14 +30,14 @@ export interface ConnectedApp extends AppEntry {
 export const apps = (): ConnectedApp[] =>
   APPS.map((a) => ({
     ...a,
-    url: (read(`${a.envPrefix}_URL`) ?? a.url).replace(/\/+$/, ""),
-    key: read(`${a.envPrefix}_KEY`),
+    url: ((a.envPrefix && read(`${a.envPrefix}_URL`)) || a.url).replace(/\/+$/, ""),
+    key: a.envPrefix && read(`${a.envPrefix}_KEY`),
   }));
 export const appById = (id: string) => apps().find((a) => a.id === id);
 
 /** Phần của mỗi app mà trình duyệt được biết: không bao giờ có khóa. */
 export const appViews = (): AppView[] =>
-  apps().map(({ id, name, url, icon, about, color, examples, key }) => ({
+  apps().map(({ id, name, url, icon, about, color, examples, envPrefix, key }) => ({
     id,
     name,
     url,
@@ -45,7 +45,7 @@ export const appViews = (): AppView[] =>
     about,
     color,
     examples,
-    connected: !!key,
+    needsKey: !!envPrefix && !key,
   }));
 
 /** Địa chỉ trong app con từ đường dẫn app trả về; đường dẫn lạ thì về trang đầu của app. */

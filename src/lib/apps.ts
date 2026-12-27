@@ -8,7 +8,8 @@ export interface AppEntry {
   name: string;
   /** Việc app này lo; agent dựa vào câu này để chọn app. */
   handles: string;
-  envPrefix: string;
+  /** Bỏ trống nếu app không có cổng cho agent: agent chỉ mở app được. */
+  envPrefix?: string;
   url: string;
   icon: string;
   /** Vài chữ dưới tên app ở màn chính. */
@@ -40,6 +41,27 @@ export const APPS: AppEntry[] = [
     icon: "/apps/kotoba.png",
     about: "Học tiếng Nhật",
     color: "#5a4ee6",
-    examples: ["Thêm từ 締め切り vào Kotoba", "Từ nào tôi hay quên nhất?"],
+    examples: ["Thêm từ 締め切り vào Kotoba"],
+  },
+  {
+    id: "aws_quiz",
+    name: "AWS Quiz",
+    handles: "luyện thi chứng chỉ AWS: tiến độ làm đề, câu sai, cheatsheet, mở đề hoặc thi thử",
+    envPrefix: "AWS_QUIZ",
+    url: "https://aws-quiz-chi.vercel.app",
+    icon: "/apps/aws-quiz.png",
+    about: "Luyện đề AWS",
+    color: "#e07a10",
+    examples: ["Tôi sai nhiều nhất ở phần nào của AWS?"],
+  },
+  {
+    id: "tabicho",
+    name: "Tabichō",
+    handles: "sổ du lịch Nhật Bản: nơi đã ghé, chuyến đi, goshuin, chi phí chuyến đi",
+    url: "https://tabicho-mu.vercel.app",
+    icon: "/apps/tabicho.png",
+    about: "Sổ tay du lịch",
+    color: "#2b7de0",
+    examples: [],
   },
 ];

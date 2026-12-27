@@ -79,7 +79,15 @@ describe("agent chọn app", () => {
     script = [{ content: "ok" }];
     await say("chào");
     expect(asked[0].messages[0].content).toContain("Không kết nối được Kotoba");
-    expect(asked[0].tools.every((t: any) => t.function.name.startsWith("so_tien__"))).toBe(true);
+    expect(asked[0].tools.every((t: any) => /^(so_tien|hub)__/.test(t.function.name))).toBe(true);
+  });
+
+  it("app không có cổng cho agent thì chỉ mở được", async () => {
+    script = [{ calls: [["hub__open_app", { app: "tabicho" }]] }];
+    const r = await say("mở sổ du lịch");
+    expect(r.links).toEqual([{ app: "tabicho", title: "Tabichō", href: "https://tabicho-mu.vercel.app" }]);
+    expect(asked[0].messages[0].content).toMatch(/chỉ mở được[^#]*Tabichō \(tabicho\)/);
+    expect(sent.some((s) => s.url.includes("tabicho"))).toBe(false);
   });
 
   it("AI gọi công cụ mãi thì vòng cuối buộc phải trả lời", async () => {

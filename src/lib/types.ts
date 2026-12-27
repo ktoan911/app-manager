@@ -35,5 +35,6 @@ export interface AppView {
   about: string;
   color: string;
   examples: string[];
-  connected: boolean;
+  /** App có cổng cho agent nhưng chưa đặt khóa. */
+  needsKey: boolean;
 }
