@@ -4,14 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import type { AppView, ChatReply, ExecuteReply } from "@/lib/types";
 import { api } from "./api";
 import { clearChat, historyOf, loadChat, saveChat, type CardState, type Entry } from "./chat-store";
-import { Launcher } from "./launcher";
+import { CameraIcon, CheckIcon, ComposeIcon, SendIcon } from "./icons";
+import { AppDock, AppIcon, Launcher } from "./launcher";
+import { LogoutButton } from "./logout-button";
 import { shrinkPhoto } from "./photo";
-
-const EXAMPLES = [
-  "Ghi 850 yên ăn trưa hôm nay",
-  "Thêm từ 締め切り vào Kotoba",
-  "Ngân sách tháng này còn bao nhiêu?",
-];
 
 export function Assistant({ apps, draft }: { apps: AppView[]; draft: string }) {
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -19,17 +15,18 @@ export function Assistant({ apps, draft }: { apps: AppView[]; draft: string }) {
   const [photo, setPhoto] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string>();
-  const loaded = useRef(false);
+  /** Đã đọc cuộc trò chuyện cũ; trước đó chưa biết nên hiện màn chính hay khung chat. */
+  const [ready, setReady] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     setEntries(loadChat());
-    loaded.current = true;
+    setReady(true);
   }, []);
   useEffect(() => {
-    if (!loaded.current || entries.length === 0) return;
-    saveChat(entries);
+    if (entries.length > 0) saveChat(entries);
   }, [entries]);
   useEffect(() => {
     if (entries.length > 0) end.current?.scrollIntoView({ block: "end" });
@@ -76,35 +73,60 @@ export function Assistant({ apps, draft }: { apps: AppView[]; draft: string }) {
       ),
     );
 
-  const nameOf = (id: string) => apps.find((a) => a.id === id)?.name ?? id;
+  const appOf = (id: string) => apps.find((a) => a.id === id);
+  const nameOf = (id: string) => appOf(id)?.name ?? id;
+  const chatting = entries.length > 0 || busy;
 
   return (
-    <main className="assistant">
-      <Launcher apps={apps} />
-
-      {entries.length === 0 && !busy ? (
-        <section className="empty">
-          <h1>Nhắn một câu, mình làm trên đúng app</h1>
-          <ul>
-            {EXAMPLES.map((e) => (
-              <li key={e}>
-                <button onClick={() => setText(e)}>{e}</button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : (
-        <div className="thread">
+    <main className={ready ? "shell" : "shell loading"}>
+      {chatting ? (
+        <header className="bar">
+          <AppDock apps={apps} />
           <button
-            className="quiet new-chat"
+            className="new-chat"
             disabled={busy}
             onClick={() => {
               clearChat();
               setEntries([]);
             }}
           >
-            Cuộc trò chuyện mới
+            <ComposeIcon />
+            Chat mới
           </button>
+        </header>
+      ) : (
+        <header className="title">
+          <h1>App của tôi</h1>
+          <LogoutButton />
+        </header>
+      )}
+
+      {!chatting ? (
+        <div className="home">
+          <Launcher apps={apps} />
+          <section>
+            <h2>Thử nhắn</h2>
+            <ul className="list">
+              {apps.flatMap((app) =>
+                app.examples.map((example) => (
+                  <li key={example}>
+                    <button
+                      onClick={() => {
+                        setText(example);
+                        box.current?.focus();
+                      }}
+                    >
+                      <AppIcon app={app} size={30} />
+                      <span>{example}</span>
+                    </button>
+                  </li>
+                )),
+              )}
+            </ul>
+          </section>
+        </div>
+      ) : (
+        <div className="thread">
           {entries.map((e) => (
             <article key={e.id} className={e.role} aria-label={e.role === "user" ? "Bạn" : "Trợ lý"}>
               {(e.text || e.photo) && (
@@ -116,7 +138,8 @@ export function Assistant({ apps, draft }: { apps: AppView[]; draft: string }) {
               {e.cards?.map(({ proposal, state }) => (
                 <Card
                   key={proposal.id}
-                  app={nameOf(proposal.app)}
+                  app={appOf(proposal.app)}
+                  name={nameOf(proposal.app)}
                   title={proposal.title}
                   details={proposal.details}
                   state={state}
@@ -140,14 +163,21 @@ export function Assistant({ apps, draft }: { apps: AppView[]; draft: string }) {
               ))}
               {e.links?.map((l) => (
                 <a key={l.href} className="form-link" href={l.href} target="_blank" rel="noreferrer">
-                  {l.title} · mở {nameOf(l.app)}
+                  <AppIcon app={appOf(l.app)} size={30} />
+                  <span>
+                    {l.title}
+                    <small>Mở {nameOf(l.app)}</small>
+                  </span>
                 </a>
               ))}
             </article>
           ))}
           {busy && (
             <p className="thinking" role="status">
-              Đang làm…
+              <i />
+              <i />
+              <i />
+              <span className="sr">Đang làm…</span>
             </p>
           )}
           <div ref={end} className="end" />
@@ -170,7 +200,7 @@ export function Assistant({ apps, draft }: { apps: AppView[]; draft: string }) {
           <div className="photo">
             {/* eslint-disable-next-line @next/next/no-img-element -- ảnh vừa chọn, nằm trong trình duyệt */}
             <img src={photo} alt="Ảnh hóa đơn sẽ gửi" />
-            <button type="button" className="quiet" onClick={() => setPhoto(undefined)}>
+            <button type="button" onClick={() => setPhoto(undefined)}>
               Bỏ ảnh
             </button>
           </div>
@@ -194,14 +224,12 @@ export function Assistant({ apps, draft }: { apps: AppView[]; draft: string }) {
             }}
           />
           <button type="button" className="camera" aria-label="Thêm ảnh hóa đơn" onClick={() => picker.current?.click()}>
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-              <path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z" />
-              <circle cx="12" cy="13" r="3.4" />
-            </svg>
+            <CameraIcon />
           </button>
           <textarea
+            ref={box}
             aria-label="Tin nhắn cho trợ lý"
-            placeholder="Ghi 850 yên ăn trưa…"
+            placeholder="Nhắn việc cần làm"
             rows={1}
             value={text}
             maxLength={5_000}
@@ -214,8 +242,8 @@ export function Assistant({ apps, draft }: { apps: AppView[]; draft: string }) {
               }
             }}
           />
-          <button className="primary" disabled={busy || (!text.trim() && !photo)}>
-            Gửi
+          <button className="primary send" aria-label="Gửi" disabled={busy || (!text.trim() && !photo)}>
+            <SendIcon />
           </button>
         </div>
       </form>
@@ -224,7 +252,8 @@ export function Assistant({ apps, draft }: { apps: AppView[]; draft: string }) {
 }
 
 function Card(props: {
-  app: string;
+  app: AppView | undefined;
+  name: string;
   title: string;
   details: string[];
   state: CardState;
@@ -232,18 +261,26 @@ function Card(props: {
   onDismiss: () => void;
   onUndo: () => Promise<void>;
 }) {
-  const { app, title, details, state } = props;
+  const { app, name, title, details, state } = props;
   const [undoing, setUndoing] = useState(false);
   const [undoError, setUndoError] = useState<string>();
   const open = state.step === "open" || state.step === "saving";
   return (
     <section className={open ? "card" : "card settled"} aria-label={title}>
-      <small>{app}</small>
+      <header>
+        <AppIcon app={app} size={24} />
+        {name}
+        {state.step === "done" && (
+          <span className="tick">
+            <CheckIcon />
+          </span>
+        )}
+      </header>
       <h2>{title}</h2>
       {open && details.length > 0 && (
         <ul>
           {details.map((d, i) => (
-            <li key={i}>{d}</li>
+            <Detail key={i} line={d} />
           ))}
         </ul>
       )}
@@ -273,7 +310,7 @@ function Card(props: {
           <div className="actions">
             {state.href && (
               <a href={state.href} target="_blank" rel="noreferrer">
-                Mở {app}
+                Mở {name}
               </a>
             )}
             {state.undo && (
@@ -300,5 +337,18 @@ function Card(props: {
       {state.step === "undone" && <p role="status">{state.message}</p>}
       {state.step === "dismissed" && <p>Đã bỏ qua.</p>}
     </section>
+  );
+}
+
+/** "• Ăn uống: ¥850" thành hai cột như hóa đơn; dòng khác giữ nguyên chữ. */
+function Detail({ line }: { line: string }) {
+  const text = line.replace(/^•\s*/, "");
+  const pair = /^([^:]{1,28}): ([^:]{1,24})$/.exec(text);
+  if (!pair) return <li>{text}</li>;
+  return (
+    <li className="pair">
+      <span>{pair[1]}</span>
+      <b>{pair[2]}</b>
+    </li>
   );
 }

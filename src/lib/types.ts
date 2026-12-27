@@ -32,5 +32,8 @@ export interface AppView {
   name: string;
   url: string;
   icon: string;
+  about: string;
+  color: string;
+  examples: string[];
   connected: boolean;
 }

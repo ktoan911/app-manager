@@ -12,6 +12,8 @@ export default async function LoginPage() {
   const config = authConfig();
   return (
     <main className="login">
+      {/* eslint-disable-next-line @next/next/no-img-element -- icon nhỏ, không cần tối ưu */}
+      <img src="/icon-192.png" alt="" width={84} height={84} />
       <h1>App của tôi</h1>
       <LoginForm setup={"error" in config ? config.error : null} />
     </main>

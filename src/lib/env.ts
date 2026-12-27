@@ -37,7 +37,16 @@ export const appById = (id: string) => apps().find((a) => a.id === id);
 
 /** Phần của mỗi app mà trình duyệt được biết: không bao giờ có khóa. */
 export const appViews = (): AppView[] =>
-  apps().map(({ id, name, url, icon, key }) => ({ id, name, url, icon, connected: !!key }));
+  apps().map(({ id, name, url, icon, about, color, examples, key }) => ({
+    id,
+    name,
+    url,
+    icon,
+    about,
+    color,
+    examples,
+    connected: !!key,
+  }));
 
 /** Địa chỉ trong app con từ đường dẫn app trả về; đường dẫn lạ thì về trang đầu của app. */
 export function appHref(app: { url: string }, path: unknown): string {

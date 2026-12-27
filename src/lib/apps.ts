@@ -11,6 +11,12 @@ export interface AppEntry {
   envPrefix: string;
   url: string;
   icon: string;
+  /** Vài chữ dưới tên app ở màn chính. */
+  about: string;
+  /** Màu chủ đạo của app, để tô ô của app đó. */
+  color: string;
+  /** Câu gợi ý ở màn chính. */
+  examples: string[];
 }
 
 export const APPS: AppEntry[] = [
@@ -21,6 +27,9 @@ export const APPS: AppEntry[] = [
     envPrefix: "SO_TIEN",
     url: "https://finance-manager-three-red.vercel.app",
     icon: "/apps/so-tien.png",
+    about: "Quản lý thu chi",
+    color: "#1d7a70",
+    examples: ["Ghi 850 yên ăn trưa hôm nay", "Ngân sách tháng này còn bao nhiêu?"],
   },
   {
     id: "kotoba",
@@ -29,5 +38,8 @@ export const APPS: AppEntry[] = [
     envPrefix: "KOTOBA",
     url: "https://new-kotoba.vercel.app",
     icon: "/apps/kotoba.png",
+    about: "Học tiếng Nhật",
+    color: "#5a4ee6",
+    examples: ["Thêm từ 締め切り vào Kotoba", "Từ nào tôi hay quên nhất?"],
   },
 ];

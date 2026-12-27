@@ -23,9 +23,10 @@ export function LoginForm({ setup }: { setup: string | null }) {
         }
       }}
     >
-      <label htmlFor="password">Mật khẩu</label>
       <input
         id="password"
+        aria-label="Mật khẩu"
+        placeholder="Mật khẩu"
         type="password"
         autoComplete="current-password"
         required
