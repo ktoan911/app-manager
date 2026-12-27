@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AppView, ChatReply, ExecuteReply } from "@/lib/types";
 import { api } from "./api";
-import { clearChat, historyOf, loadChat, saveChat, type CardState, type Entry } from "./chat-store";
+import { clearChat, historyOf, loadChat, saveChat, splitPending, type CardState, type Entry } from "./chat-store";
 import { CameraIcon, CheckIcon, ComposeIcon, SendIcon } from "./icons";
 import { AppDock, AppIcon, Launcher } from "./launcher";
 import { LogoutButton } from "./logout-button";
@@ -22,12 +22,14 @@ export function Assistant({ apps, draft }: { apps: AppView[]; draft: string }) {
   const box = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    setEntries(loadChat());
+    const { entries: old, pending } = splitPending(loadChat());
+    setEntries(old);
+    setText((typed) => typed || pending);
     setReady(true);
   }, []);
   useEffect(() => {
-    if (entries.length > 0) saveChat(entries);
-  }, [entries]);
+    if (ready) saveChat(entries);
+  }, [entries, ready]);
   useEffect(() => {
     if (entries.length > 0) end.current?.scrollIntoView({ block: "end" });
   }, [entries.length, busy]);
@@ -58,8 +60,8 @@ export function Assistant({ apps, draft }: { apps: AppView[]; draft: string }) {
     } catch (error) {
       // Trả lại câu vừa gõ để gửi lại, không để một lượt hỏng trong lịch sử.
       setEntries((all) => all.filter((e) => e.id !== mine.id));
-      setText(content);
-      setPhoto(image);
+      setText((typed) => [content, typed].filter(Boolean).join("\n"));
+      setPhoto((picked) => picked ?? image);
       setNotice((error as Error).message);
     } finally {
       setBusy(false);
@@ -235,8 +237,8 @@ export function Assistant({ apps, draft }: { apps: AppView[]; draft: string }) {
             maxLength={5_000}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              // isComposing: Enter đang chọn chữ của bộ gõ tiếng Nhật/Việt, chưa phải gửi.
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              // Enter đang chọn chữ của bộ gõ tiếng Nhật/Việt, chưa phải gửi. Safari báo isComposing trễ, chỉ keyCode 229 là đúng.
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                 e.preventDefault();
                 void send(text);
               }

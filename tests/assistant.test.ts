@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readImage, runAssistant } from "@/lib/assistant";
+import { plainText, readImage, runAssistant } from "@/lib/assistant";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- giả lập thân yêu cầu */
-type Reply = { content?: string; calls?: [string, unknown][] };
+type Reply = { content?: string; calls?: [string, unknown][]; raw?: string; status?: number };
 let script: Reply[] = [];
 let asked: any[] = [];
 let sent: { url: string; auth: string; body: any }[] = [];
@@ -11,7 +11,7 @@ let down = "";
 const manifest = (instructions: string, tools: string[], image = false) => ({
   protocol: "agent/v1",
   instructions,
-  tools: tools.map((name) => ({ name, description: name, parameters: { type: "object" } })),
+  tools: tools.map((name) => ({ name, description: name, parameters: { type: "object", properties: { amount: { type: "integer" } } } })),
   ...(image ? { image: { label: "Hóa đơn" } } : {}),
 });
 
@@ -25,7 +25,9 @@ beforeEach(() => {
     const body = JSON.parse(String(init.body));
     if (url.includes("deepinfra")) {
       asked.push(body);
-      const r = script.shift()!;
+      const r = script.shift() ?? { content: "Bạn xem thẻ nhé." };
+      if (r.status) return new Response("{}", { status: r.status });
+      if (r.raw) return new Response(r.raw);
       return Response.json({
         choices: [{ message: { content: r.content ?? null, tool_calls: r.calls?.map(([name, args], i) => ({ id: `c${i}`, function: { name, arguments: JSON.stringify(args) } })) } }],
       });
@@ -58,7 +60,7 @@ describe("agent chọn app", () => {
       ["https://tu.test/api/agent", "Bearer k2", "add_words"],
     ]);
     expect(sent.some((s) => s.body.op === "execute")).toBe(false);
-    expect(asked).toHaveLength(1);
+    expect(r.message).toBe("Bạn xem thẻ nhé.");
   });
 
   it("đưa số liệu và lỗi của app lại cho AI", async () => {
@@ -94,6 +96,56 @@ describe("agent chọn app", () => {
     script = [...Array.from({ length: 6 }, () => ({ calls: [["so_tien__get_budget", {}]] as [string, unknown][] })), { content: "Xong" }];
     expect((await say("?")).message).toBe("Xong");
     expect(asked.at(-1).tools).toBeUndefined();
+  });
+
+  it("một câu hai việc: có thẻ rồi vẫn làm nốt phần hỏi", async () => {
+    script = [{ calls: [["so_tien__propose_transaction", { amount: 850 }]] }, { calls: [["so_tien__get_budget", {}]] }, { content: "Còn 12.000 yên. Bạn xem thẻ để ghi nhé." }];
+    const r = await say("ghi 850 yên, rồi cho biết ngân sách còn bao nhiêu");
+    expect(r.proposals).toHaveLength(1);
+    expect(r.message).toContain("12.000");
+  });
+
+  it("AI gọi lặp cùng một việc thì chỉ ra một thẻ; hai khoản khác nhau thì hai thẻ", async () => {
+    const same: [string, unknown] = ["so_tien__propose_transaction", { amount: 850 }];
+    script = [{ calls: [same, same] }, { calls: [same, ["so_tien__propose_transaction", { amount: 900 }]] }];
+    expect((await say("ghi")).proposals.map((p) => p.input.amount)).toEqual([850, 900]);
+  });
+
+  it("nhận tên công cụ thiếu phần app và số viết thành chữ", async () => {
+    script = [{ calls: [["propose_transaction", { amount: "850" }]] }];
+    const r = await say("ghi");
+    expect(r.proposals[0]).toMatchObject({ app: "so_tien", input: { amount: 850 } });
+  });
+
+  it("dịch vụ AI lỗi thoáng qua thì thử lại; hỏng sau khi có thẻ thì vẫn giữ thẻ", async () => {
+    script = [{ status: 503 }, { content: "Chào bạn" }];
+    expect((await say("chào")).message).toBe("Chào bạn");
+    script = [{ calls: [["so_tien__propose_transaction", { amount: 850 }]] }, { status: 500 }, { status: 500 }];
+    const r = await say("ghi");
+    expect(r).toMatchObject({ message: "Bạn xem lại rồi bấm Xác nhận để ghi.", proposals: [{ app: "so_tien" }] });
+  });
+
+  it.each([
+    [{ status: 401 }, 503, /Khóa DeepInfra/],
+    [{ status: 400 }, 502, /AI đang lỗi/],
+    [{ raw: "<html>" }, 502, /không đọc được/],
+    [{ raw: '{"choices":[]}' }, 502, /không đọc được/],
+  ])("AI trả hỏng %j thì báo lỗi dễ hiểu", async (reply, status, message) => {
+    script = [reply as Reply];
+    await expect(say("chào")).rejects.toMatchObject({ status, message: expect.stringMatching(message) });
+  });
+
+  it("AI không nói gì thì vẫn có câu trả lời; bỏ dấu Markdown và phần suy nghĩ", async () => {
+    script = [{ content: "" }];
+    expect((await say("?")).message).toMatch(/chưa có câu trả lời/);
+    expect(plainText("<think>a\nb</think>## Tổng\n**Ăn uống**: 5 * 3\n* một\n* hai")).toBe("Tổng\nĂn uống: 5 * 3\n- một\n- hai");
+    expect(plainText("<think>dở dang")).toBe("");
+    expect(plainText("Bạn xem nhé.\n[Thẻ: Thêm chi ¥850 (đã ghi)]")).toBe("Bạn xem nhé.");
+  });
+
+  it("không app nào dùng được thì nói rõ lý do", async () => {
+    down = "https://";
+    await expect(say("chào")).rejects.toMatchObject({ status: 502, message: expect.stringContaining("Không kết nối được Sổ Tiền") });
   });
 
   it("ảnh đi thẳng tới app nhận ảnh", async () => {

@@ -12,6 +12,9 @@ export class AppCallError extends Error {
   }
 }
 
+/** Gửi đi rồi mà không nhận được trả lời: không biết app đã làm hay chưa. */
+export class LostReplyError extends AppCallError {}
+
 /** Gọi `/api/agent` của một app con (giao thức agent/v1, README). */
 export async function callApp<T extends z.ZodType>(
   app: ConnectedApp,
@@ -20,6 +23,9 @@ export async function callApp<T extends z.ZodType>(
   timeoutMs = 25_000,
 ): Promise<z.output<T>> {
   if (!app.key) throw new AppCallError(409, `${app.name} chưa có khóa kết nối.`);
+  const wrongKey = () => new AppCallError(502, `${app.name} từ chối khóa kết nối. Hãy kiểm tra ${app.envPrefix}_KEY.`);
+  // Khóa có dấu hay khoảng trắng không gửi được trong header: dán nhầm chữ khác vào biến môi trường.
+  if (!/^[!-~]+$/.test(app.key)) throw wrongKey();
   let res: Response;
   try {
     res = await fetch(`${app.url}/api/agent`, {
@@ -32,11 +38,11 @@ export async function callApp<T extends z.ZodType>(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
-    throw new AppCallError(502, `Không kết nối được ${app.name}. Hãy thử lại.`);
+    throw new LostReplyError(502, `Không kết nối được ${app.name}. Hãy thử lại.`);
   }
   const data: unknown = await res.json().catch(() => undefined);
   if (!res.ok) {
-    if (res.status === 401) throw new AppCallError(502, `${app.name} từ chối khóa kết nối. Hãy kiểm tra ${app.envPrefix}_KEY.`);
+    if (res.status === 401) throw wrongKey();
     if (res.status === 404 && data === undefined) {
       throw new AppCallError(502, `${app.name} chưa có cửa cho app quản lý. Hãy deploy bản mới của app đó.`);
     }

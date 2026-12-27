@@ -9,7 +9,7 @@ const body = z.object({
     .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(6_000) }))
     .min(1)
     .max(30)
-    .refine((m) => m.at(-1)?.role === "user"),
+    .refine((m) => m.at(-1)?.role === "user" && m.at(-1)?.content.trim() !== ""),
   image: z
     .string()
     .max(4_000_000)

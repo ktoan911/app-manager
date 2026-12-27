@@ -331,6 +331,8 @@ button:active:not(:disabled), .launcher a:active, .dock a:active, .form-link:act
   color: var(--muted);
 }
 .pair b {
+  flex: none;
+  max-width: 60%;
   font-weight: 500;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -390,7 +392,12 @@ button:active:not(:disabled), .launcher a:active, .dock a:active, .form-link:act
   background: linear-gradient(transparent, var(--bg) 55%);
 }
 .composer .error {
-  margin: 0 10px 10px;
+  width: fit-content;
+  margin: 0 8px 10px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
 }
 .composer .row {
   display: flex;

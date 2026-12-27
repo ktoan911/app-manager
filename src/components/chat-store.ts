@@ -15,13 +15,18 @@ export interface Entry {
   role: "user" | "assistant";
   text: string;
   photo?: boolean;
-  failed?: boolean;
   cards?: { proposal: Proposal; state: CardState }[];
   links?: FormLink[];
 }
 
 const KEY = "hub.chat";
 const KEEP = 60;
+
+/** Đóng trang khi chưa có trả lời: câu cuối trả về ô nhập để gửi lại. */
+export function splitPending(entries: Entry[]): { entries: Entry[]; pending: string } {
+  const last = entries.at(-1);
+  return last?.role === "user" ? { entries: entries.slice(0, -1), pending: last.text } : { entries, pending: "" };
+}
 
 /** Cuộc trò chuyện chỉ lưu trên máy này. Thẻ đang ghi dở khi đóng trang thì mở lại: khóa chống ghi trùng lo phần còn lại. */
 export function loadChat(): Entry[] {
@@ -52,14 +57,12 @@ export function clearChat(): void {
 
 /** Lịch sử gửi cho AI: kèm việc đã xảy ra với từng thẻ để câu "sửa lại khoản vừa rồi" hiểu đúng. */
 export function historyOf(entries: Entry[]): { role: "user" | "assistant"; content: string }[] {
-  const turns = entries
-    .filter((e) => !e.failed)
-    .map((e) => {
-      const cards = (e.cards ?? []).map(({ proposal, state }) => {
-        const what = { open: "chưa xác nhận", saving: "chưa xác nhận", done: "đã ghi", undone: "đã hoàn tác", dismissed: "người dùng bỏ qua" }[state.step];
-        return `[Thẻ: ${proposal.title} (${what})]`;
-      });
-      return { role: e.role, content: [e.text || "(ảnh)", ...cards].join("\n").slice(0, 6_000) };
+  const turns = entries.map((e) => {
+    const cards = (e.cards ?? []).map(({ proposal, state }) => {
+      const what = { open: "chưa xác nhận", saving: "chưa xác nhận", done: "đã ghi", undone: "đã hoàn tác", dismissed: "người dùng bỏ qua" }[state.step];
+      return `[Thẻ: ${proposal.title} (${what})]`;
     });
+    return { role: e.role, content: [e.text || "(ảnh)", ...cards].join("\n").slice(0, 6_000) };
+  });
   return turns.slice(-20);
 }
