@@ -36,7 +36,7 @@ interface ToolCall {
 }
 type Message =
   | { role: "system" | "user"; content: string }
-  | { role: "assistant"; content: string | null; tool_calls?: ToolCall[] }
+  | { role: "assistant"; content: string | null; reasoning_content?: string; tool_calls?: ToolCall[] }
   | { role: "tool"; tool_call_id: string; content: string };
 
 const completion = z.object({
@@ -45,6 +45,7 @@ const completion = z.object({
       z.object({
         message: z.object({
           content: z.string().nullish(),
+          reasoning_content: z.string().nullish(),
           tool_calls: z
             .array(z.object({ id: z.string(), function: z.object({ name: z.string(), arguments: z.string() }) }))
             .nullish(),
@@ -96,6 +97,7 @@ async function askModel(messages: Message[], tools: unknown[] | undefined, msLef
   const m = parsed.data.choices[0]!.message;
   return {
     content: plainText(m.content ?? ""),
+    reasoning: m.reasoning_content ?? "",
     calls: (m.tool_calls ?? []).map((c): ToolCall => ({ id: c.id, type: "function", function: c.function })),
   };
 }
@@ -273,7 +275,13 @@ export async function runAssistant(history: Turn[]): Promise<ChatReply> {
       const fallback = proposals.length + links.length > 0 ? cardMessage() : "Mình chưa có câu trả lời. Bạn thử hỏi cách khác nhé.";
       return { message: reply.content || fallback, proposals, links };
     }
-    messages.push({ role: "assistant", content: reply.content || null, tool_calls: reply.calls });
+    messages.push({
+      role: "assistant",
+      content: reply.content || null,
+      // DeepSeek đòi gửi lại phần suy nghĩ của lượt có gọi công cụ.
+      ...(reply.reasoning ? { reasoning_content: reply.reasoning } : {}),
+      tool_calls: reply.calls,
+    });
     // Lần lượt, để thứ tự thẻ đúng thứ tự người dùng nói.
     for (const call of reply.calls) {
       const result = await run(call);

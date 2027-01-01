@@ -7,7 +7,7 @@ const read = (name: string) => process.env[name]?.trim() || undefined;
 export const TZ = () => read("HUB_TZ") ?? "Asia/Tokyo";
 export const ai = () => ({
   key: read("DEEPINFRA_API_KEY"),
-  model: read("DEEPINFRA_MODEL") ?? "Qwen/Qwen4-35B-A3B",
+  model: read("DEEPINFRA_MODEL") ?? "deepseek-ai/DeepSeek-V4.1-Flash-1214",
 });
 
 export const MIN_PASSWORD = 12;

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { plainText, readImage, runAssistant } from "@/lib/assistant";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- giả lập thân yêu cầu */
-type Reply = { content?: string; calls?: [string, unknown][]; raw?: string; status?: number };
+type Reply = { content?: string; calls?: [string, unknown][]; thinking?: string; raw?: string; status?: number };
 let script: Reply[] = [];
 let asked: any[] = [];
 let sent: { url: string; auth: string; body: any }[] = [];
@@ -29,7 +29,7 @@ beforeEach(() => {
       if (r.status) return new Response("{}", { status: r.status });
       if (r.raw) return new Response(r.raw);
       return Response.json({
-        choices: [{ message: { content: r.content ?? null, tool_calls: r.calls?.map(([name, args], i) => ({ id: `c${i}`, function: { name, arguments: JSON.stringify(args) } })) } }],
+        choices: [{ message: { content: r.content ?? null, reasoning_content: r.thinking, tool_calls: r.calls?.map(([name, args], i) => ({ id: `c${i}`, function: { name, arguments: JSON.stringify(args) } })) } }],
       });
     }
     sent.push({ url, auth: (init.headers as any).authorization, body });
@@ -61,6 +61,12 @@ describe("agent chọn app", () => {
     ]);
     expect(sent.some((s) => s.body.op === "execute")).toBe(false);
     expect(r.message).toBe("Bạn xem thẻ nhé.");
+  });
+
+  it("gửi lại phần suy nghĩ của lượt gọi công cụ (DeepSeek bắt buộc), không hiện cho người dùng", async () => {
+    script = [{ thinking: "cần đọc ngân sách", calls: [["so_tien__get_budget", {}]] }, { thinking: "xong", content: "Còn 12.000 yên." }];
+    expect((await say("ngân sách?")).message).toBe("Còn 12.000 yên.");
+    expect(asked[1].messages.at(-2)).toMatchObject({ role: "assistant", reasoning_content: "cần đọc ngân sách" });
   });
 
   it("đưa số liệu và lỗi của app lại cho AI", async () => {
